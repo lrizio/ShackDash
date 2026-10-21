@@ -11,7 +11,7 @@ from PySide6.QtGui import (QColor, QFont, QLinearGradient, QPainter, QPainterPat
                            QRadialGradient)
 from PySide6.QtWidgets import QFrame, QLabel, QSizePolicy, QWidget
 
-from .theme import Theme, px, shade
+from .theme import Theme, on_accent, px, shade
 
 def qc(color: str, alpha: int | None = None) -> QColor:
     c = QColor(color)
@@ -276,7 +276,7 @@ class DeckButton(QWidget):
 
         ox, oy = body.left(), body.top()
         fs = min(px(15), h * (0.26 if self.tall else 0.42))
-        txt_color = qc(t.faint) if not self.available else qc("#ffffff") if (self.active or pressed) else qc(t.text)
+        txt_color = qc(t.faint) if not self.available else qc(on_accent(t)) if (self.active or pressed) else qc(t.text)
         if self.arrows:
             p.setFont(font(fs * 1.35, bold=True))
             p.setPen(qc(t.dim) if self.available else qc(t.faint))
@@ -296,7 +296,7 @@ class DeckButton(QWidget):
             p.setFont(font(fs * 0.74, mono=True))
             sub_col = qc(role if self.active else t.teal_edge) if self.available else qc(t.faint)
             if self.active and not self.led:
-                sub_col = qc("#ffffff")
+                sub_col = qc(on_accent(t))
             text(QRectF(ox, oy + h * 0.58, w, h * 0.38), Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop,
                  self.sub, sub_col)
         else:

@@ -74,7 +74,8 @@ THEMES = [
     Theme("DAYLIGHT", bg="#dfe5ea", panel="#f4f7f9", edge="#aab8c3", btn="#ffffff",
           btn_edge="#9fb0bd", text="#15232d", dim="#6b7c88", faint="#b7c3cc", main="#0f8a3a",
           sub="#0b7fa6", teal="#bfe9ef", teal_edge="#0b7fa6", amber="#d98a00", purple="#7c3fc7",
-          red="#d12a22", meter_lo="#1f72c4", meter_hi="#c62828", seg_off="#d3dde4", band_ok="#1c8f98"),
+          red="#d12a22", meter_lo="#1f72c4", meter_hi="#c62828", seg_off="#d3dde4", band_ok="#1c8f98",
+          screen="#fbfdfe", led_off="#b4c0c9"),
 ]
 
 
@@ -113,6 +114,17 @@ def _arrow_png(color: str, up: bool) -> str:
     return path.replace("\\", "/")
 
 
+def is_light(t: Theme) -> bool:
+    h = t.bg.lstrip("#")
+    r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
+    return 0.299 * r + 0.587 * g + 0.114 * b > 150
+
+
+def on_accent(t: Theme) -> str:
+    """Text colour for lit / selected things: white on the dark themes, the normal dark text on DAYLIGHT."""
+    return t.text if is_light(t) else "#ffffff"
+
+
 def stylesheet(t: Theme) -> str:
     f = px(13)
     r = px(8)
@@ -135,7 +147,7 @@ def stylesheet(t: Theme) -> str:
                            padding-top: {px(6)}px; }}
     QPushButton:checked {{ background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {shade(t.teal, 50)},
                            stop:0.45 {shade(t.teal, 18)}, stop:0.5 {t.teal}, stop:1 {shade(t.teal, -18)});
-                           border-color: {t.teal_edge}; color: #ffffff; }}
+                           border-color: {t.teal_edge}; color: {on_accent(t)}; }}
     QDialog, QPlainTextEdit, QLineEdit, QComboBox, QSpinBox, QListWidget {{ background: {t.bg}; }}
     QLineEdit, QComboBox, QSpinBox, QPlainTextEdit {{ background: {t.screen}; color: {t.teal_edge};
                 border: {px(1)}px solid {t.edge}; border-radius: {px(5)}px; padding: 3px; }}
@@ -157,10 +169,14 @@ def stylesheet(t: Theme) -> str:
     QMenu::item {{ padding: {px(5)}px {px(22)}px; }}
     QMenu::item:selected {{ background: {t.teal}; }}
     QCheckBox {{ spacing: 6px; }}
+    QCheckBox::indicator {{ width: {px(16)}px; height: {px(16)}px; border: 2px solid {t.dim}; border-radius: {px(4)}px;
+                background: {t.screen}; }}
+    QCheckBox::indicator:hover {{ border-color: {t.teal_edge}; }}
+    QCheckBox::indicator:checked {{ background: {t.teal_edge}; border-color: {t.teal_edge}; }}
     QTableWidget, QTreeWidget, QTextBrowser, QListWidget {{ background: {t.screen}; color: {t.text};
                 border: {px(1)}px solid {shade(t.edge, -10)}; border-radius: {px(8)}px;
                 gridline-color: {shade(t.screen, 18)}; selection-background-color: {t.teal};
-                selection-color: #ffffff; alternate-background-color: {shade(t.screen, 7)};
+                selection-color: {on_accent(t)}; alternate-background-color: {shade(t.screen, 7)};
                 font-size: {px(12.5)}px; }}
     QTableWidget::item {{ padding: 0 {px(4)}px; }}
     QHeaderView::section {{ background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {shade(t.btn, 30)},

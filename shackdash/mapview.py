@@ -13,7 +13,7 @@ from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from . import astro
 from .tiles import ATTRIBUTION, MAX_Z, tile_lat, tile_lon, tile_x, tile_y
-from .theme import Theme, px, shade
+from .theme import Theme, is_light, px, shade
 from .widgets import font, paint_glow_dot, paint_recess, qc
 
 
@@ -288,7 +288,9 @@ class MapView(QWidget):
         d = math.radians(slat)
         alt = np.degrees(np.arcsin(np.sin(LA) * math.sin(d) + np.cos(LA) * math.cos(d) * np.cos(LO - math.radians(slon))))
         dark = np.clip(-alt / 12.0, 0, 1)            # twilight ramp to full night at -12 deg
-        a = (dark * 150).astype(np.uint8)
+        light = is_light(self.t)                      # on a light theme the night side is a pale blue-grey veil, not black
+        a = (dark * (85 if light else 150)).astype(np.uint8)
+        nr, ng, nb = (45, 70, 110) if light else (0, 0, 0)
         grey = np.exp(-((alt + 3) / 3.2) ** 2)          # the grey-line band around sunrise/sunset
         amber = QColor(self.t.amber)
         rgba = np.zeros((H, W, 4), dtype=np.uint8)
@@ -296,9 +298,9 @@ class MapView(QWidget):
         # premultiplied ARGB: night = black with alpha, grey line = faint amber glow
         alpha = np.maximum(a, g)
         rgba[..., 3] = alpha
-        rgba[..., 0] = (amber.blue() * grey * 70 / 255).astype(np.uint8)
-        rgba[..., 1] = (amber.green() * grey * 70 / 255).astype(np.uint8)
-        rgba[..., 2] = (amber.red() * grey * 70 / 255).astype(np.uint8)
+        rgba[..., 0] = np.minimum(255, amber.blue() * grey * 70 / 255 + nb * a / 255).astype(np.uint8)
+        rgba[..., 1] = np.minimum(255, amber.green() * grey * 70 / 255 + ng * a / 255).astype(np.uint8)
+        rgba[..., 2] = np.minimum(255, amber.red() * grey * 70 / 255 + nr * a / 255).astype(np.uint8)
         img = QImage(rgba.tobytes(), W, H, W * 4, QImage.Format.Format_ARGB32_Premultiplied).copy()
         self._night_img, self._night_key = img, key
         return img
