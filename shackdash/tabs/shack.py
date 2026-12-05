@@ -189,6 +189,11 @@ class ShackTab(Tab):
                 lines.append(f"CPU <span style='color:{tcol}'>{tc}°C</span> · load {d.get('load')} · up "
                              f"{_uptime(d.get('uptime'))}" + ("" if d.get("mmdvm_running", True) else
                                                                f" · <b style='color:{t.red}'>MMDVM STOPPED</b>"))
+                rf, tf = d.get("rx_freq"), d.get("tx_freq")
+                if isinstance(rf, (int, float)) and rf > 0:
+                    lines.append(f"RF <b style='color:{t.sub}'>{rf:.4f}</b>" + (
+                        f" · TX <b style='color:{t.sub}'>{tf:.4f}</b>"
+                        if isinstance(tf, (int, float)) and tf > 0 and tf != rf else "") + " MHz")
                 lh = d.get("lastheard") or []
                 if lh:
                     x = lh[0]

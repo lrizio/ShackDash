@@ -76,6 +76,14 @@ def _resolve(dev: dict, beacons: BeaconListener | None) -> tuple[str | None, str
         ip = beacons.lookup(host)
         if ip:
             return ip, "beacon"
+    if dev.get("type") == "matrix" and beacons and beacons.ok and not re.fullmatch(r"\d+\.\d+\.\d+\.\d+", host):
+        # The boxes broadcast their own name every few seconds, so a named box that is silent is OFF.
+        # Falling back to a remembered IP is wrong here: once one box's IP had been stored on another
+        # device, the powered box answered it and every card showed up (and "remembered" it again).
+        try:
+            return socket.gethostbyname(host if "." in host else host + ".local"), "name"
+        except OSError:
+            return None, "no beacon"
     if host:
         if re.fullmatch(r"\d+\.\d+\.\d+\.\d+", host):
             return host, "fixed"
@@ -121,7 +129,8 @@ def probe(dev: dict, beacons: BeaconListener | None) -> dict:
     res = {"name": dev.get("name", "?"), "type": dev.get("type", "ping"), "ip": ip, "how": how, "up": False,
            "ms": None, "data": None, "error": "", "t": time.time()}
     if not ip:
-        res["error"] = "no address (name did not resolve and none remembered)"
+        res["error"] = ("no beacon heard: box is off or off the network" if how == "no beacon" else
+                        "no address (name did not resolve and none remembered)")
         return res
     kind = res["type"]
     try:

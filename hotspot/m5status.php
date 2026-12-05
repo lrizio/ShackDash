@@ -1,6 +1,26 @@
 <?php
 /*
- * m5status.php v1.5 — JSON status endpoint for M5Stack CoreS3 D-STAR/YSF/DMR monitor
+ * m5status.php v1.11 — JSON status endpoint for M5Stack CoreS3 D-STAR/YSF/DMR monitor
+ *
+ * v1.11: added rx_freq / tx_freq (MHz, from /etc/mmdvmhost [Info]) for the hotspot displays.
+ * v1.10: a corrupt network packet put non-UTF-8 bytes in the MMDVM log, so
+ *        json_encode() failed and the page returned an empty body (hotspot read
+ *        offline). Invalid bytes are now substituted instead of failing.
+ * v1.9: YSF link state now read from YSFGateway-*.log (14 days), so a quiet
+ *       reflector with no recent traffic no longer reads 'unknown'.
+ * v1.8: DMR via DMRGateway (MMDVMHost -> 127.0.0.1) with no gateway log showed
+ *       'unknown' while passing traffic; the network is now named from the
+ *       enabled [DMR Network n] block of /etc/dmrgateway. Gateway logs 14 days.
+ * v1.7: DMR hotspots running plain MMDVMHost (a direct master, no DMRGateway
+ *       and so no DMRGateway-*.log) showed 'unknown'. Link state now comes from
+ *       the MMDVM log's own login/timeout lines, or recent network traffic, and
+ *       the master is named from /etc/mmdvmhost + DMR_Hosts.txt.
+ *
+ * v1.6: an ircDDBGateway restart/reboot now resets the D-STAR link state to
+ *       'unlinked'. Before, the last "link to X established" line from before
+ *       the restart kept showing "linked" even when the startup link failed
+ *       ("REF001 C NOT FOUND" -- it fires before the D-Plus host list loads).
+ *       A successful startup link still sets 'linked' via its own line.
  *
  * v1.5: DMR lastheard entries were showing the numeric radio ID
  *       (e.g. "5053139") instead of a callsign -- that's genuinely
@@ -108,6 +128,13 @@ $load = sys_getloadavg();
 $resp['load'] = round($load[0], 2);
 
 $resp['mmdvm_running'] = (trim(shell_exec('pgrep -x MMDVMHost')) !== '');
+$resp['rx_freq'] = null;
+$resp['tx_freq'] = null;
+if (is_readable('/etc/mmdvmhost')) {
+    $ini = (string)@file_get_contents('/etc/mmdvmhost');
+    if (preg_match('/^RXFrequency=(\d+)/m', $ini, $m)) $resp['rx_freq'] = round(intval($m[1]) / 1000000, 4);
+    if (preg_match('/^TXFrequency=(\d+)/m', $ini, $m)) $resp['tx_freq'] = round(intval($m[1]) / 1000000, 4);
+}
 
 /* ---------- D-STAR link state (ircDDBGateway log, full-file grep) ---------- */
 
@@ -118,10 +145,10 @@ if (!$gwfiles) $gwfiles = glob($LOGDIR . '/ircddbgateway-*.log');
 
 if ($gwfiles) {
     sort($gwfiles);                          // oldest -> newest (date in name)
-    $gwfiles = array_slice($gwfiles, -2);    // yesterday + today covers any uptime span
+    $gwfiles = array_slice($gwfiles, -14);   // link line can be many days old (no restart since)
 
     $cmd = 'grep -hE '
-         . escapeshellarg('link to .* established|link to .* has failed|Removing outgoing|has unlinked')
+         . escapeshellarg('link to .* established|link to .* has failed|Removing outgoing|has unlinked|Starting ircDDB Gateway daemon')
          . ' ' . implode(' ', array_map('escapeshellarg', $gwfiles)) . ' 2>/dev/null';
     $glines = explode("\n", (string)shell_exec($cmd));
 
@@ -131,9 +158,14 @@ if ($gwfiles) {
             $when = log_ts_to_epoch($tm[1]);
         }
 
+        // Gateway (re)started: every link from before it is gone
+        if (preg_match('/Starting ircDDB Gateway daemon/i', $line)) {
+            $link = array('state' => 'unlinked', 'target' => '', 'since' => $when);
+            if ($debug) $dbg['link_line'] = trim($line);
+        }
         // "D-Plus link to REF023 C established" / "DCS link to DCS006 C established"
         // / "DExtra link to XRF999 A established"
-        if (preg_match('/link to ((?:REF|XRF|DCS|XLX)\d+\s+[A-Z]) established/i', $line, $m)) {
+        elseif (preg_match('/link to ((?:REF|XRF|DCS|XLX)\d+\s+[A-Z]) established/i', $line, $m)) {
             $link = array('state' => 'linked', 'target' => norm_target($m[1]), 'since' => $when);
             if ($debug) $dbg['link_line'] = trim($line);
         }
@@ -344,6 +376,29 @@ if (is_readable($DMRIDDB)) {
     }
 }
 
+/* YSF: YSFGateway's own log is authoritative ("Linked to FCS002-90",
+ * "Closing YSF network connection" / "Unlinked"). Searched 14 days back so a
+ * quiet reflector with no recent traffic still reads linked. */
+if ($link['state'] === 'unknown') {
+    $ysfgw = glob($LOGDIR . '/YSFGateway-*.log');
+    if ($ysfgw) {
+        sort($ysfgw);
+        $ysfgw = array_slice($ysfgw, -14);
+        $cmd = 'grep -hE ' . escapeshellarg('Linked to |Closing YSF network|Unlinked')
+             . ' ' . implode(' ', array_map('escapeshellarg', $ysfgw)) . ' 2>/dev/null';
+        foreach (explode("\n", (string)shell_exec($cmd)) as $line) {
+            $when = null;
+            if (preg_match('/^[A-Z]: (\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})/', $line, $tm)) $when = log_ts_to_epoch($tm[1]);
+            if (preg_match('/Linked to (.+)$/i', $line, $m)) {
+                $link = array('state' => 'linked', 'target' => norm_target($m[1]), 'since' => $when);
+            } elseif (preg_match('/Closing YSF network connection|Unlinked/i', $line)) {
+                $link = array('state' => 'unlinked', 'target' => '', 'since' => $when);
+            }
+            if ($debug && $line !== '') $dbg['link_line'] = 'YSFGateway: ' . trim($line);
+        }
+    }
+}
+
 /* Fallback / primary-for-YSF link source, in priority order:
  * 1. D-STAR gateway log (already set above if found)
  * 2. D-STAR MMDVM-header "via REFxxx X" fallback
@@ -405,6 +460,69 @@ if ($dmrfiles) {
     if ($debug) $dbg['dmr_gw_files'] = 'NOT FOUND';
 }
 
+/* v1.7: plain MMDVMHost with a direct DMR master (no DMRGateway, so no
+ * DMRGateway-*.log). MMDVMHost logs the same login / timeout lines in its own
+ * log; failing that, network voice traffic heard in the last hour proves the
+ * link is up. The name comes from the master address in /etc/mmdvmhost looked
+ * up in Pi-Star's DMR_Hosts.txt (the bare address if it is not listed). */
+if ($link['state'] === 'unknown' && !$dmrfiles && $mmlog !== null) {
+    $dmrAddr = '';
+    if (is_readable('/etc/mmdvmhost')) {
+        $cfg = (string)file_get_contents('/etc/mmdvmhost');
+        if (preg_match('/\[DMR Network\][^\[]*?^\s*Enable\s*=\s*1\b[^\[]*?^\s*Address\s*=\s*(\S+)/ms', $cfg, $cm)
+            || preg_match('/\[DMR Network\][^\[]*?^\s*Address\s*=\s*(\S+)[^\[]*?^\s*Enable\s*=\s*1\b/ms', $cfg, $cm)) {
+            $dmrAddr = $cm[1];
+        }
+    }
+    if ($dmrAddr !== '') {
+        $dmrName = $dmrAddr;
+        if ($dmrAddr === '127.0.0.1' || $dmrAddr === 'localhost') {
+            // DMRGateway in front: name the enabled upstream network instead
+            $gwcfg = is_readable('/etc/dmrgateway') ? (string)file_get_contents('/etc/dmrgateway') : '';
+            foreach (preg_split('/^\[/m', $gwcfg) as $blk) {
+                if (strpos($blk, 'DMR Network') !== 0) continue;
+                if (preg_match('/^\s*Enabled\s*=\s*1\s*$/m', $blk) && preg_match('/^\s*Name\s*=\s*(\S+)/m', $blk, $nm)) {
+                    $dmrName = preg_replace('/^(DMR\+?|BM|TGIF)_/i', '', $nm[1]) ?: $nm[1];
+                    break;
+                }
+            }
+        }
+        $hostsFile = '/usr/local/etc/DMR_Hosts.txt';
+        if (is_readable($hostsFile)) {
+            foreach (file($hostsFile, FILE_IGNORE_NEW_LINES) as $hl) {
+                $hf = preg_split('/\s+/', trim($hl));
+                if ($dmrName === $dmrAddr && $hl !== '' && $hl[0] !== '#' && isset($hf[3]) && $hf[3] === $dmrAddr) {
+                    $dmrName = preg_replace('/^(DMR\+?|BM|TGIF)_/i', '', $hf[0]) ?: $hf[0];
+                    break;
+                }
+            }
+        }
+        $mmfiles = glob($LOGDIR . '/MMDVM-*.log');
+        sort($mmfiles);
+        $mmArg = implode(' ', array_map('escapeshellarg', array_slice($mmfiles, -2)));
+        $stamp = function ($pat) use ($mmArg) {
+            $ln = trim((string)shell_exec('grep -hE ' . escapeshellarg($pat) . ' ' . $mmArg . ' 2>/dev/null | tail -1'));
+            if ($ln !== '' && preg_match('/^[A-Z]: (\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})/', $ln, $sm)) return log_ts_to_epoch($sm[1]);
+            return null;
+        };
+        $mmLogin   = $stamp('DMR, Logged into the master successfully');
+        $mmTimeout = $stamp('DMR, Connection to the master has timed out');
+        $lastNet = 0;
+        foreach ($heard as $h) if ($h['src'] === 'NET' && $h['time'] > $lastNet) $lastNet = $h['time'];
+        if ($mmLogin !== null && ($mmTimeout === null || $mmLogin > $mmTimeout)) {
+            $link = array('state' => 'linked', 'target' => $dmrName, 'since' => $mmLogin);
+            if ($debug) $dbg['link_line'] = 'direct DMR: MMDVM log login';
+        } elseif ($mmTimeout !== null && (time() - $mmTimeout) < 600 && $lastNet <= $mmTimeout) {
+            $link = array('state' => 'unlinked', 'target' => '', 'since' => $mmTimeout);
+            if ($debug) $dbg['link_line'] = 'direct DMR: recent MMDVM log timeout';
+        } elseif ($lastNet > 0 && (time() - $lastNet) < 3600) {
+            $link = array('state' => 'linked', 'target' => $dmrName, 'since' => $lastNet);
+            if ($debug) $dbg['link_line'] = 'direct DMR: network traffic heard';
+        }
+        if ($debug) $dbg['dmr_direct'] = array('address' => $dmrAddr, 'name' => $dmrName);
+    }
+}
+
 $resp['link'] = $link;
 
 /* De-duplicate by callsign, keep most recent, newest first */
@@ -426,4 +544,4 @@ foreach ($open as $i) {
 
 if ($debug) $resp['debug'] = $dbg;
 
-echo json_encode($resp);
+echo json_encode($resp, JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR);
