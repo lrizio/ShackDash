@@ -73,6 +73,15 @@ own or administer. It has been tested on WPSD; the Pi-Star path has had limited 
   OpenStreetMap tile server (tile.openstreetmap.org) for the area you are viewing. OpenStreetMap sees your IP
   address, the program name/version and which map tiles (so, roughly which area) you look at. Tiles are cached in
   `%APPDATA%\ShackDash\tiles`. Map data © OpenStreetMap contributors.
+* The ACTIVITY tab does nothing until you press START. It then queries reflectors directly (XLX and YSF status
+  requests over UDP), reads reflectors' public web dashboards, downloads reflector lists (xlxapi.rlx.lu, pistar.uk)
+  and listens to TGIF's public last-heard feed. Each of those servers sees your IP address. History is kept for
+  24 hours in `%APPDATA%\ShackDash\activity`.
+* **YSF LISTEN** (off unless you turn it on) joins up to 50 busy YSF reflectors listen-only **under your callsign**,
+  so those reflectors and their users can see you connected. It never sends voice. You are responsible for whether
+  that is acceptable under your licence and each reflector's rules.
+* Reflectors and dashboards are run by volunteers. Use one collector at a time, and add any reflector whose operator
+  objects to the "never contact" box.
 * The MY SHACK tab only talks to devices on your own local network that you add yourself.
 * Settings are stored only on your PC, in `%APPDATA%\ShackDash`.
 * ShackDash never transmits on any radio. The APRS feature is receive-only.

@@ -2,3 +2,4 @@ PySide6>=6.6
 numpy
 sgp4>=2.20
 Pillow  # scripts/make_icon.py only
+websockets>=13  # tab P: TGIF feed

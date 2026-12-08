@@ -43,6 +43,9 @@ DEFAULTS = {
     "show_myshack": True,      # kept in step with hidden_tabs ("O") for older builds
     "hidden_tabs": [],         # tab letters the user has hidden in SETUP
     "check_updates": True,
+    "activity_on": False,      # tab P: collect reflector activity while the app runs
+    "activity_listen": False,  # tab P: listen-only YSF join under my callsign
+    "activity_skip": [],       # tab P: reflectors never to contact
     "tab": 0,
     "geometry": None,
 }

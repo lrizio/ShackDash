@@ -141,7 +141,7 @@ def build():
     f.append(Spacer(1, 8))
     f.append(P(
         "ShackDash gathers the internet data a radio amateur checks before and while operating, "
-        "and shows it in fifteen tabs: space weather and HF propagation, live band activity, local sun "
+        "and shows it in sixteen tabs: space weather and HF propagation, live band activity, local sun "
         "and moon, satellites, DX and contests, digital-voice networks, VHF/UHF propagation, weather, "
         "news, the sun and the month ahead, portable activators, local APRS, a planner, station tools "
         "and, optionally, your own shack's LAN gear. Everything comes from free public sources (no accounts or keys). It refreshes itself in "
@@ -191,7 +191,7 @@ def build():
                          "radar's page on bom.gov.au."],
         ["APRS-IS feed / radius", "Turns tab L's APRS feed on or off, and how far around your QTH it "
                                   "collects stations (default 150 km). It only receives."],
-        ["Tabs shown", "One tick box per tab A-O. Untick the tabs you do not want and they disappear "
+        ["Tabs shown", "One tick box per tab A-P. Untick the tabs you do not want and they disappear "
                        "from the key rows and from the keyboard shortcuts; tick them again to bring them "
                        "back. At least one tab must stay shown. Tab O (MY SHACK) is the operator's own "
                        "gear, so hide it when the dashboard is given to a station that has none."],
@@ -220,7 +220,7 @@ def build():
         ["THEME", "Cycles the colour theme: SHACK (default), FLIGHT DECK, AMBER NIGHT, PHOSPHOR, DAYLIGHT."],
         ["SETUP", "Station settings (see above)."],
         ["&ndash; &nbsp; &#9634; &nbsp; CLOSE", "Minimise, maximise/restore, and close the window."],
-        ["Tab keys A-O", "Pick a page (two rows; hidden tabs are left out; see SETUP). The selected key has a lit LED and a blue outline. The app "
+        ["Tab keys A-P", "Pick a page (two rows; hidden tabs are left out; see SETUP). The selected key has a lit LED and a blue outline. The app "
                          "remembers the last tab you used."],
     ], [1.65, 5.55]))
     f.append(CondPageBreak(1.6 * inch))
@@ -235,9 +235,9 @@ def build():
     f.append(table([
         ["Key", "Action"],
         ["1 ... 9, 0", "Jump to the 1st ... 10th tab shown"],
-        ["Alt+A ... Alt+O", "Jump straight to the tab with that letter (Alt+O = My Shack); ignored if that tab is hidden"],
-        ["Ctrl+B, Ctrl+D ... Ctrl+O", "The same with Ctrl (Ctrl+A and Ctrl+C stay select-all and copy)"],
-        ["Ctrl+Tab / Ctrl+Shift+Tab", "Next / previous tab (reaches K-O)"],
+        ["Alt+A ... Alt+P", "Jump straight to the tab with that letter (Alt+O = My Shack); ignored if that tab is hidden"],
+        ["Ctrl+B, Ctrl+D ... Ctrl+P", "The same with Ctrl (Ctrl+A and Ctrl+C stay select-all and copy)"],
+        ["Ctrl+Tab / Ctrl+Shift+Tab", "Next / previous tab (reaches K-P)"],
         ["Ctrl+R", "Refresh all sources"],
         ["F11 / Esc", "Full screen on / off"],
     ], [1.65, 5.55]))
@@ -655,6 +655,27 @@ def build():
             "back whenever WPSD's own updates remove it. HF matrix "
             "boxes are also found by the UDP discovery beacon they broadcast on port 51500; the first time "
             "the dashboard listens for it, Windows may ask whether to allow it on private networks.")])
+
+    tab_section(f, "Tab P - Reflector Activity", "tab_p.png",
+                "Tab P. Reflectors ranked by recent activity.",
+                "Which D-STAR, YSF, DMR, P25, NXDN and M17 reflectors have people on them right now. Nothing "
+                "is polled until you press <b>START</b>; after that it collects while ShackDash is running, on "
+                "any tab, and remembers that choice. Averages take about 30 minutes to fill in.", [
+        ["Mode and time keys", "Pick the network, and rank over the last 15, 30 or 60 minutes."],
+        ["START / COLLECTING", "Turns collection on or off."],
+        ["YSF LISTEN", "Needs your callsign (SETUP). Joins the 50 busiest YSF reflectors <b>listen-only under "
+                       "your callsign</b> to count real transmissions; it never transmits. Off, YSF is ranked by "
+                       "connected users."],
+        ["never contact", "Reflectors to leave alone, e.g. XLX123 REF045; press Enter. XLX020 is always left "
+                          "alone at its operator's request."],
+        ["Table", "<b>TX/30M</b>: transmissions per half hour. <b>STATIONS</b>: different callsigns. <b>LAST "
+                  "HOUR</b>: bars of 5 minutes each. Click a number column to sort by it. Amber = heard in the "
+                  "last 5 minutes, green = one of your hotspots (tab O) is linked to it. Click a row for module "
+                  "detail, double-click to open its dashboard. <b>show idle</b> also lists quiet reflectors."],
+        ["Coverage", "D-STAR: XLX reflectors and REF reflectors with a dashboard. DMR: TGIF only. P25, NXDN "
+                     "and M17: only reflectors with a readable public web page."],
+    ], [box("These are volunteer-run servers. Run only one collector: close the separate Reflector Activity app "
+            "while using this tab. History (24 hours) is kept in %APPDATA%\\ShackDash\\activity.")])
 
     # ------------------------------------------------------------------------------------------------
     f.append(PageBreak())

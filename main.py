@@ -1,4 +1,4 @@
-"""ShackDash: internet data for the ham shack, in fifteen tabs (A-O).
+"""ShackDash: internet data for the ham shack, in sixteen tabs (A-P).
 
     python main.py                  normal start
     python main.py --shots DIR [s]  dev aid: wait s seconds (default 45), save a PNG of every tab, quit

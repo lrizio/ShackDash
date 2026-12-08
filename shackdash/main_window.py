@@ -20,6 +20,7 @@ from .instruments import fill_table, make_table
 from .net import Hub
 from .updatecheck import PAGE_URL, UpdateChecker
 from .tabs.base import Ctx, ago, note, panel
+from .tabs.activity import ActivityTab, apply_collector
 from .tabs.aprs_tab import AprsTab
 from .tabs.dxcal import DxCalTab
 from .tabs.digital import DigitalTab
@@ -35,13 +36,15 @@ from .tabs.sun import SunTab
 from .tabs.tools import ToolsTab
 from .tabs.vhf import VhfTab
 from .tabs.weather import WeatherTab
+from .reflectors import Collector
 from .theme import DESIGN_H, DESIGN_W, THEMES, px, set_scale, stylesheet, theme_by_name
 from .widgets import DeckButton, LedLabel
 
 TABS = [(SpaceTab, "A · SPACE WX"), (LiveTab, "B · LIVE"), (LocalTab, "C · LOCAL"), (SatTab, "D · SATS"),
         (DxCalTab, "E · DX & CONTESTS"), (DigitalTab, "F · DIGITAL"), (VhfTab, "G · VHF/UHF"),
         (WeatherTab, "H · WEATHER"), (NewsTab, "I · NEWS"), (SunTab, "J · SUN"), (PortableTab, "K · PORTABLE"),
-        (AprsTab, "L · APRS"), (PlannerTab, "M · PLANNER"), (ToolsTab, "N · TOOLS"), (ShackTab, "O · MY SHACK")]
+        (AprsTab, "L · APRS"), (PlannerTab, "M · PLANNER"), (ToolsTab, "N · TOOLS"), (ShackTab, "O · MY SHACK"),
+        (ActivityTab, "P · ACTIVITY")]
 
 def hidden_tabs(cfg: dict) -> set:
     """Letters of the tabs SETUP has hidden ('show_myshack': False is the pre-1.15 way to hide O)."""
@@ -100,6 +103,7 @@ class DashWindow(QWidget):
         for s in sources.build(cfg) + extra_sources.build(cfg):
             self.hub.add(s)
         self.ctx = Ctx(cfg, self.hub)
+        self.ctx.activity = Collector(self)
         self.hub.updated.connect(self._on_data)
         self.feeds: dict[str, TelnetFeed] = {}
         self.tabs: list = []
@@ -116,6 +120,7 @@ class DashWindow(QWidget):
         self._restore_geometry()
         self.hub.start()
         self.start_feeds()
+        self.start_activity()
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._tick)
         self.timer.start(1000)
@@ -360,6 +365,7 @@ class DashWindow(QWidget):
         config.save(self.cfg)
         for f in self.feeds.values():
             f.stop()
+        self.ctx.activity.stop()
         self._stop_tab_threads()
         self.hub.pool.clear()
         super().closeEvent(e)
@@ -368,6 +374,9 @@ class DashWindow(QWidget):
         for tab in self.tabs:
             if hasattr(tab, "beacons"):
                 tab.beacons.stop()
+
+    def start_activity(self):
+        apply_collector(self.ctx, "P" in hidden_tabs(self.cfg))
 
     # ---- feeds -------------------------------------------------------------------------------
     def start_feeds(self):
@@ -453,6 +462,7 @@ class DashWindow(QWidget):
             old_hidden = hidden_tabs(self.cfg)
             self.cfg.update(dlg.values())
             config.save(self.cfg)
+            self.start_activity()                           # callsign or tab P may have changed
             if old[5] != self.cfg.get("zoom") or old_hidden != hidden_tabs(self.cfg) or \
                     old2["licence"] != self.cfg["licence"] or \
                     old2["aprs_tiles"] != self.cfg.get("aprs_tiles", True):

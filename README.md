@@ -1,7 +1,7 @@
 # ShackDash
 
 A Windows desktop dashboard of internet data that is useful in the ham shack. It uses the HamProjects
-family 3D look (SHACK theme, ported from Rig Deck), and has fifteen tabs (O is optional):
+family 3D look (SHACK theme, ported from Rig Deck), and has sixteen tabs (O is optional):
 
 | Tab | What's on it | Sources (all free, no key) |
 |---|---|---|
@@ -20,6 +20,7 @@ family 3D look (SHACK theme, ported from Rig Deck), and has fifteen tabs (O is o
 | **M · Planner** | meteor showers (radiant elevation at QTH), 4-week EME planner, ARISS school contacts with ISS-in-range check, ARISS SSTV events | computed locally, ariss.org |
 | **N · Tools** | callsign lookup (cty, LoTW, callook.info for US), KiwiSDR receivers near me / near the DX, AU licence privileges + frequency checker | cty, LoTW CSV, callook.info, kiwisdr list, Class Licence 2023 |
 | **O · My Shack** | own LAN gear: WPSD / Pi-Star hotspots (m5status.php, installer in `hotspot/`), HF Matrix boxes (/api/status + UDP beacon 51500), ping/web devices; editable list | the LAN |
+| **P · Activity** | D-STAR, YSF, DMR, P25, NXDN and M17 reflectors ranked by recent activity; nothing is polled until you press START; optional listen-only YSF join under your callsign | XLX status feed, YSF status queries, public reflector dashboards, TGIF last-heard |
 
 The **SOURCES** button (or click the DATA lamp) lists every source with its state, age, interval and credit, plus
 the items deferred for later: BoM space weather (needs a key), aprs.fi (key), QRZ/HamQTH (account), SOTAwatch
@@ -38,7 +39,7 @@ the screenshots come from `python scripts/guide_screens.py`, which runs the live
 * `ShackDash.exe` from the release zip
 * From source: `python main.py` (`pip install -r requirements.txt`)
 * **SETUP**: callsign, grid locator (QTH), cluster host:port, RBN on/off, wind alert, satellite min elevation, size,
-  licence level, BoM state + radar ID, APRS on/off + radius, choose which of the tabs A-O are shown, start-up check for a newer release on/off
+  licence level, BoM state + radar ID, APRS on/off + radius, choose which of the tabs A-P are shown, start-up check for a newer release on/off
 * Keys: `1`-`9`, `0` pick tabs A-J, `Ctrl+Tab` / `Ctrl+Shift+Tab` step through all, `Ctrl+R` refresh all, `F11` full
   screen; double-click the title bar to maximise
 
@@ -57,7 +58,7 @@ python -m PyInstaller --noconfirm --onefile --windowed --name ShackDash --icon "
 
 Layout: `shackdash/net.py` (fetch hub + disk cache), `sources.py` + `extra_sources.py` (every source + parser),
 `feeds.py` (telnet cluster/RBN), `aprs.py` (APRS-IS feed + decoder), `myshack.py` (LAN device probes),
-`bandplan.py` (AU class licence tables), `astro.py`, `sats.py`, `geo.py` (grids, great circles, cty), `mapview.py`, `instruments.py`,
+`reflectors.py` (reflector activity collector), `bandplan.py` (AU class licence tables), `astro.py`, `sats.py`, `geo.py` (grids, great circles, cty), `mapview.py`, `instruments.py`,
 `widgets.py`/`theme.py` (family look), `tabs/` (one module per tab), `main_window.py`.
 
 ## Licence and disclaimer

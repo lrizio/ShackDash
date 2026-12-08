@@ -98,19 +98,19 @@
   <div class="hero">
     <h1>SHACK<span>DASH</span></h1>
     <p class="lead">A free Windows dashboard that puts the internet data a radio amateur wants into one window:
-      space weather, propagation, DX spots, satellites, contests, weather, portable activators, APRS and more.</p>
+      space weather, propagation, DX spots, satellites, contests, weather, portable activators, APRS, reflector activity and more.</p>
     <div class="btns">
       <a class="btn primary" href="https://github.com/lrizio/ShackDash/releases/latest">Download for Windows</a>
       <a class="btn" href="https://github.com/lrizio/ShackDash">View source</a>
     </div>
-    <p class="meta">Version 1.21 · Windows 10/11 64-bit · No installer, no account, no API keys · MIT licence</p>
+    <p class="meta">Version 1.22 · Windows 10/11 64-bit · No installer, no account, no API keys · MIT licence</p>
   </div>
   <div class="shot"><img src="guide/tab_a.png" alt="ShackDash space weather tab" width="1560" height="960"></div>
 </div>
 
 <section id="tour">
   <div class="wrap">
-    <h2>Fifteen tabs</h2>
+    <h2>Sixteen tabs</h2>
     <p class="sub">Pick a tab to see it. These are real screenshots with live data.</p>
     <div class="tabkeys" role="tablist" id="tabkeys"></div>
     <div class="shot"><img id="tabimg" src="guide/tab_a.png" alt="" width="1560" height="960"></div>
@@ -128,6 +128,7 @@
       <div class="card"><h3>Satellites</h3><p>Passes for about 95 amateur satellites, a live tracker with Doppler-corrected frequencies and a sky plot.</p></div>
       <div class="card"><h3>Portable and contests</h3><p>POTA, WWFF and ParksnPeaks activators merged, contests this week and announced DXpeditions.</p></div>
       <div class="card"><h3>Antenna weather</h3><p>Local conditions, a wind alert threshold, thunderstorm risk and (in Australia) BoM radar and warnings.</p></div>
+      <div class="card"><h3>Busy reflectors</h3><p>See which D-STAR, YSF, DMR, P25, NXDN and M17 reflectors have people on them before you link.</p></div>
       <div class="card"><h3>Your own shack</h3><p>An optional tab that watches your Pi-Star/WPSD hotspots and other gear on your home network.</p></div>
     </div>
   </div>
@@ -137,7 +138,7 @@
   <div class="wrap">
     <h2>Get started</h2>
     <ol class="steps">
-      <li>Download <code>ShackDash-1.21-windows.zip</code> from the <a href="https://github.com/lrizio/ShackDash/releases/latest">latest release</a> and unzip it anywhere.</li>
+      <li>Download <code>ShackDash-1.22-windows.zip</code> from the <a href="https://github.com/lrizio/ShackDash/releases/latest">latest release</a> and unzip it anywhere.</li>
       <li>Run <code>ShackDash.exe</code>. The program is not code-signed, so Windows may say <em>"Windows protected your PC"</em>. Click <em>More info</em>, then <em>Run anyway</em>.</li>
       <li>SETUP opens by itself on the first start. Enter <b>your</b> callsign and 6-character grid locator. Distances, beam headings, weather and passes all come from it.</li>
       <li>Read the <b>ShackDash User Guide.pdf</b> in the zip for a walk through every tab.</li>
@@ -151,7 +152,7 @@
     <h2>Privacy</h2>
     <p class="sub">ShackDash has no server, no telemetry and no analytics. The author receives nothing from your copy.</p>
     <div class="grid">
-      <div class="card"><h3>Direct connections only</h3><p>Your PC fetches data straight from each provider. Some requests include your callsign (receive-only logins to DX clusters, RBN and APRS-IS; PSKReporter lookups) or your locator (weather, passes).</p></div>
+      <div class="card"><h3>Direct connections only</h3><p>Your PC fetches data straight from each provider. Some requests include your callsign (receive-only logins to DX clusters, RBN and APRS-IS; PSKReporter lookups) or your locator (weather, passes). The Activity tab contacts reflectors only after you press START; its optional YSF LISTEN shows your callsign to the reflectors it joins.</p></div>
       <div class="card"><h3>Stays on your PC</h3><p>Settings and the data cache live in <code>%APPDATA%\ShackDash</code>. The My Shack tab only talks to devices you add on your own network.</p></div>
       <div class="card"><h3>Never transmits</h3><p>ShackDash does not key any radio. APRS is receive-only.</p></div>
     </div>
@@ -215,6 +216,7 @@
     ["m", "M · PLANNER", "Meteor showers, a 4-week EME planner, and ARISS school contacts and SSTV events."],
     ["n", "N · TOOLS", "Callsign lookup, KiwiSDR receivers near you or the DX, and the Australian licence privileges and frequency checker."],
     ["o", "O · MY SHACK", "Optional: your own Pi-Star/WPSD hotspots and other network gear, with last-heard stations. Any tab can be hidden in SETUP."],
+    ["p", "P · ACTIVITY", "D-STAR, YSF, DMR, P25, NXDN and M17 reflectors ranked by recent activity. Off until you press START."],
   ];
   const keys = document.getElementById("tabkeys"), img = document.getElementById("tabimg"),
         cap = document.getElementById("tabcap");
