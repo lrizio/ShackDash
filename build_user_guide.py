@@ -649,7 +649,16 @@ def build():
                          "(<i>name.local</i>, a plain name or an IP address). The list starts empty; it is "
                          "saved with your settings. When a name stops resolving, the last address that answered is "
                          "used, and it is kept up to date automatically."],
-    ], [box("A hotspot (WPSD or Pi-Star) needs the small <b>m5status.php</b> status page installed on it: "
+    ], [P("<b>Controlling a SuperSpot hotspot.</b> Click a card marked <i>click to control</i> to open its "
+          "control window, where you can change its frequency (or use one of its presets), its mode (D-STAR, "
+          "YSF, DMR, P25, NXDN, M17) and its reflector or talkgroup, by typing, searching the list, or choosing "
+          "a common or recent one. The first time, press <b>LOGIN</b> and enter the user name and password you "
+          "use on the hotspot's own web page; tick <i>for all my hotspots</i> if they share it. The login is "
+          "saved in ShackDash's settings file on this PC in plain text. <b>FIND HOTSPOTS</b> searches your "
+          "network and adds any SuperSpot that is not in the list. Clicking a WPSD or Pi-Star card opens that "
+          "hotspot's own web page instead: they cannot be controlled from here."),
+        shot("tab_o_control.png", CONTENT_W * 0.55, caption="The control window (a made-up hotspot)."),
+        box("A hotspot (WPSD or Pi-Star) needs the small <b>m5status.php</b> status page installed on it: "
             "double-click <b>hotspot\\install_hotspot.bat</b>, type the hotspot's name or IP and its "
             "password (factory default <i>raspberry</i>). On WPSD it also sets up a timer that puts the page "
             "back whenever WPSD's own updates remove it. HF matrix "

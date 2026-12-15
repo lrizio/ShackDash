@@ -82,7 +82,12 @@ own or administer. It has been tested on WPSD; the Pi-Star path has had limited 
   that is acceptable under your licence and each reflector's rules.
 * Reflectors and dashboards are run by volunteers. Use one collector at a time, and add any reflector whose operator
   objects to the "never contact" box.
-* The MY SHACK tab only talks to devices on your own local network that you add yourself.
+* The MY SHACK tab only talks to devices on your own local network. FIND HOTSPOTS searches that network (the 254
+  addresses around your PC's own) when you press it.
+* MY SHACK can change a SuperSpot hotspot's frequency, mode and reflector, which can make it transmit. You are
+  responsible for staying within your licence. A hotspot login you enter is stored in plain text in ShackDash's
+  settings file and is sent over unencrypted HTTP on your network, so use it on a network you trust and never share
+  that file.
 * Settings are stored only on your PC, in `%APPDATA%\ShackDash`.
 * ShackDash never transmits on any radio. The APRS feature is receive-only.
 

@@ -19,7 +19,7 @@ family 3D look (SHACK theme, ported from Rig Deck), and has sixteen tabs (O is o
 | **L · APRS** | APRS-IS stations, objects and weather around the QTH (receive-only login, range filter), tracks, packet log | APRS-IS (aprs2.net) |
 | **M · Planner** | meteor showers (radiant elevation at QTH), 4-week EME planner, ARISS school contacts with ISS-in-range check, ARISS SSTV events | computed locally, ariss.org |
 | **N · Tools** | callsign lookup (cty, LoTW, callook.info for US), KiwiSDR receivers near me / near the DX, AU licence privileges + frequency checker | cty, LoTW CSV, callook.info, kiwisdr list, Class Licence 2023 |
-| **O · My Shack** | own LAN gear: WPSD / Pi-Star hotspots (m5status.php, installer in `hotspot/`), HF Matrix boxes (/api/status + UDP beacon 51500), ping/web devices; editable list | the LAN |
+| **O · My Shack** | own LAN gear: WPSD / Pi-Star hotspots (m5status.php, installer in `hotspot/`), HF Matrix boxes (/api/status + UDP beacon 51500), ping/web devices; editable list; click a SuperSpot card to change frequency, mode and reflector; FIND HOTSPOTS | the LAN |
 | **P · Activity** | D-STAR, YSF, DMR, P25, NXDN and M17 reflectors ranked by recent activity; nothing is polled until you press START; optional listen-only YSF join under your callsign | XLX status feed, YSF status queries, public reflector dashboards, TGIF last-heard |
 
 The **SOURCES** button (or click the DATA lamp) lists every source with its state, age, interval and credit, plus

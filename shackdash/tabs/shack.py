@@ -6,17 +6,20 @@ from __future__ import annotations
 import copy
 import html
 import time
+import webbrowser
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QComboBox, QDialog, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QPushButton,
-                               QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (QComboBox, QDialog, QFrame, QGridLayout, QHBoxLayout, QHeaderView, QLabel,
+                               QMessageBox, QPushButton, QScrollArea, QTableWidget, QTableWidgetItem, QVBoxLayout,
+                               QWidget)
 
-from .. import config
+from .. import config, hotspotctl
 from ..instruments import StatTile, fill_table, make_table
 from ..myshack import TYPE_NAMES, TYPES, BeaconListener, _short, probe_all
 from ..theme import px
 from ..widgets import Fieldset, Screen
 from .base import Tab, ago, note, panel, stretch
+from .hotspot_dialog import HotspotDialog, run_now
 
 POLL_S = 10      # the HF matrix boxes drop to a "Heartbeat lost" alarm after 30 s without a poll, so stay well inside that
 
@@ -31,6 +34,13 @@ def _uptime(s) -> str:
 
 
 class DeviceCard(Fieldset):
+    clicked = Signal()
+
+    def mouseReleaseEvent(self, e):
+        if e.button() == Qt.MouseButton.LeftButton and self.rect().contains(e.position().toPoint()):
+            self.clicked.emit()
+        super().mouseReleaseEvent(e)
+
     def __init__(self, t, name):
         super().__init__(t, name, dot=t.faint)
         lay = QVBoxLayout(self)
@@ -50,7 +60,7 @@ class DeviceCard(Fieldset):
 class ShackTab(Tab):
     title = "O · MY SHACK"
     keys = ()
-    footer = ("My own LAN gear, polled every 30 s: WPSD hotspots (m5status.php), HF Matrix boxes (/api/status + UDP "
+    footer = ("My own LAN gear, polled every 10 s: hotspots (m5status.php), HF Matrix boxes (/api/status + UDP "
               "discovery beacon), anything else by web page or ping. Hide this tab in SETUP.")
 
     def build(self):
@@ -69,11 +79,13 @@ class ShackTab(Tab):
             self.tile[k] = StatTile(t, cap)
             tiles.addWidget(self.tile[k])
         btns = QVBoxLayout()
-        for text, fn in (("POLL NOW", self.poll), ("EDIT DEVICES", self.edit)):
+        for text, fn in (("POLL NOW", self.poll), ("EDIT DEVICES", self.edit), ("FIND HOTSPOTS", self.find)):
             b = QPushButton(text)
             b.setMinimumWidth(px(130))
             b.clicked.connect(fn)
             btns.addWidget(b)
+            if text == "FIND HOTSPOTS":
+                self.find_btn = b
         tiles.addLayout(btns)
         g.addWidget(panel(t, "MY SHACK", tiles, dot=t.main, pad=8), 0, 0)
         self.cards_host = QWidget()
@@ -81,7 +93,13 @@ class ShackTab(Tab):
         self.cards.setContentsMargins(0, 0, 0, 0)
         self.cards.setHorizontalSpacing(px(10))
         self.cards.setVerticalSpacing(px(8))
-        g.addWidget(self.cards_host, 1, 0)
+        scroll = QScrollArea()                      # a long device list scrolls instead of squashing
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setWidget(self.cards_host)
+        g.addWidget(scroll, 1, 0)
+        self.dialogs: dict[str, HotspotDialog] = {}
         self.heard = make_table(["UTC", "LOCAL", "HOTSPOT", "CALL", "SUFFIX", "TO", "SRC", "SECS", "BER %"],
                                 {0: 60, 1: 60, 2: 110, 3: 100, 4: 70, 5: 170, 6: 50, 7: 54}, stretch_col=8)
         g.addWidget(panel(t, "LAST HEARD ACROSS MY HOTSPOTS", self.heard, dot=t.amber), 2, 0)
@@ -116,6 +134,7 @@ class ShackTab(Tab):
         cols = 5 if n > 8 else 4 if n > 6 else max(1, min(n, 3))
         for i, d in enumerate(self.devices):
             c = DeviceCard(self.t, d.get("name", "?"))
+            c.clicked.connect(lambda i=i: self.open_card(i))
             self.cards.addWidget(c, i // cols, i % cols)
             self.card_w.append(c)
         for r in range((n + cols - 1) // cols):
@@ -141,10 +160,10 @@ class ShackTab(Tab):
         if err or res is None:
             self.tile["poll"].set("ERROR", self.t.red, err[:40])
             return
-        old = {(r["name"], r["type"]): r for r in self.results}
+        old = self.results
         for i, r in enumerate(res):                     # a lone failed poll keeps the last good card for 2 min
-            p = old.get((r["name"], r["type"]))
-            if p and not r["up"] and p["up"] and r["t"] - p["t"] < 120 and r["type"] in ("hotspotmon", "matrix", "clock", "wpsd", "http"):
+            p = old[i] if i < len(old) else None        # by position: two devices may share a name
+            if p and (p["name"], p["type"]) == (r["name"], r["type"]) and not r["up"] and p["up"] and r["t"] - p["t"] < 120 and r["type"] in ("hotspotmon", "matrix", "clock", "wpsd", "http"):
                 res[i] = p
         self.results = res
         changed = False
@@ -170,8 +189,10 @@ class ShackTab(Tab):
             where = f"{r['ip'] or 'no address'} · {r['how']}"
             if r["ms"] is not None:
                 where += f" · {r['ms']:.0f} ms"
-            lines.append(f"<span style='color:{t.dim}'>{TYPE_NAMES.get(r['type'], r['type'])} · {where}</span>")
             d = r["data"]
+            kind = ("SuperSpot hotspot" if r["type"] == "wpsd" and hotspotctl.is_superspot(d)
+                    else TYPE_NAMES.get(r["type"], r["type"]))
+            lines.append(f"<span style='color:{t.dim}'>{kind} · {where}</span>")
             if r["error"]:
                 lines.append(f"<span style='color:{col}'>{html.escape(r['error'])}</span>")
             if r["type"] == "wpsd" and d:
@@ -243,6 +264,15 @@ class ShackTab(Tab):
                     lines.append(f"<span style='color:{hcol}'>●</span> {html.escape(str(h.get('name', '?')))} "
                                  f"<span style='color:{t.dim}'>· {html.escape(str(h.get('mdns') or h.get('ip') or ''))}"
                                  "</span>")
+            tip = ""
+            if r["type"] == "wpsd" and d and r["up"]:
+                if hotspotctl.is_superspot(d):
+                    tip = "Click to change frequency, mode or reflector"
+                    lines.append(f"<span style='color:{t.sub}'>▶ click to control</span>")
+                else:
+                    tip = "Click to open this hotspot's own web page"
+            card.setToolTip(tip)
+            card.setCursor(Qt.CursorShape.PointingHandCursor if tip else Qt.CursorShape.ArrowCursor)
             card.set_title(r["name"], dot=col, edge=col if not r["up"] else None)
             card.lbl.setText("<br>".join(lines))
         # tiles
@@ -293,6 +323,54 @@ class ShackTab(Tab):
         """Called every second by the window even when this tab is hidden."""
         if time.time() - self._last_poll >= POLL_S:
             self.poll()
+
+    # ---- hotspot control ----------------------------------------------------------------------
+    def open_card(self, i: int):
+        if i >= len(self.results):
+            return
+        r = self.results[i]
+        d = r["data"]
+        if r["type"] != "wpsd" or not d or not r["up"]:
+            return
+        if not hotspotctl.is_superspot(d):
+            webbrowser.open(f"http://{r['ip']}/")
+            return
+        host = str(d.get("hostname") or "")
+        dlg = self.dialogs.get(host)
+        if dlg is None or not dlg.isVisible() or dlg.ip != r["ip"]:
+            if dlg is not None:
+                dlg.close()
+            dlg = self.dialogs[host] = HotspotDialog(self, r["name"], host, r["ip"])
+        dlg.show()
+        dlg.raise_()
+        dlg.activateWindow()
+
+    def find(self):
+        self.find_btn.setEnabled(False)
+        self.find_btn.setText("SEARCHING…")
+        run_now(hotspotctl.find_superspots, self._found)
+
+    def _found(self, found, err):
+        self.find_btn.setEnabled(True)
+        self.find_btn.setText("FIND HOTSPOTS")
+        if err or found is None:
+            QMessageBox.warning(self, "Find hotspots", "Could not search the network.\n" + err)
+            return
+        devs = self.devices
+        ips = {r["ip"] for r in self.results if r["type"] == "wpsd" and r["up"]}
+        known = {_short(d.get("host")) for d in devs} | {str(d.get("host")) for d in devs}
+        new = [h for h in found if h["ip"] not in ips and h["ip"] not in known and _short(h["hostname"]) not in known]
+        for h in sorted(new, key=lambda h: h["name"].lower()):
+            devs.append({"name": h["name"], "type": "wpsd", "ip": h["ip"],
+                         "host": f"{h['hostname']}.local" if h["hostname"] else h["ip"]})
+        if new:
+            config.save(self.ctx.cfg)
+            self.results = []
+            self._make_cards()
+            self.poll()
+        text = (f"Added {len(new)}: " + ", ".join(sorted(h["name"] for h in new)) if new else
+                f"{len(found)} SuperSpot hotspot(s) found, all already listed.")
+        QMessageBox.information(self, "Find hotspots", text)
 
     # ---- editing -------------------------------------------------------------------------------
     def edit(self):
