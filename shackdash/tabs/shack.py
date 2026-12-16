@@ -326,6 +326,10 @@ class ShackTab(Tab):
                 if link.get("state") == "linked" and target:
                     links[target.split()[0]] = f"{r['name']} ({target})"
         self.ctx.shack_links = links
+        self.ctx.poll_shack = self.poll
+        spots = [(_title(r), r["name"], str(r["data"].get("hostname") or ""), r["ip"]) for r in res
+                 if r["type"] == "wpsd" and r["up"] and hotspotctl.is_superspot(r["data"])]
+        self.ctx.superspots = sorted(spots, key=lambda s: s[1].lower())
         heard.sort(key=lambda h: h[0], reverse=True)
         if heard:
             ts, who, x = heard[0]

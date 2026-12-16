@@ -13,6 +13,7 @@ from ..instruments import fill_table, make_table
 from ..reflectors import MODES
 from ..theme import px
 from ..widgets import DeckButton
+from .activity_link import LinkBar
 from .base import Tab, key_row, note, panel, stretch
 
 REFRESH_S = 10
@@ -91,10 +92,13 @@ class ActivityTab(Tab):
         self.table.horizontalHeader().setSectionResizeMode(7, QHeaderView.ResizeMode.Fixed)
         self.table.horizontalHeader().sectionClicked.connect(self._sort_by)
         self.table.itemSelectionChanged.connect(self._show_detail)
+        self.table.itemSelectionChanged.connect(self._pick_row)
         self.table.doubleClicked.connect(self._open)
         self.status = note("")
         self.detail = note("")
-        v.addWidget(panel(t, "BUSIEST REFLECTORS", [top, filt, self.status, stretch(self.table, 1), self.detail],
+        self.linkbar = LinkBar(self)
+        v.addWidget(panel(t, "BUSIEST REFLECTORS",
+                          [top, filt, self.status, stretch(self.table, 1), self.detail, self.linkbar],
                           dot=t.main))
         self.ctx.activity.ranked.connect(self._ranked)
         self._buttons()
@@ -141,6 +145,7 @@ class ActivityTab(Tab):
         if what == "mode":
             self.mode, self.sort = value, ""
             self._save(activity_mode=value)
+            self.linkbar.set_mode(value)
         else:
             self.window_min = value
             self._save(activity_window=value)
@@ -160,6 +165,7 @@ class ActivityTab(Tab):
         self.ctx.activity.request(self.mode, self.window_min)
 
     def tick(self):
+        self.linkbar.refresh_spots()
         if time.time() - self._asked >= (REFRESH_S if self.data else 1):
             self._request()
         if not self.ctx.activity.running and self.ctx.activity.error:
@@ -243,6 +249,12 @@ class ActivityTab(Tab):
         if self._mine(it):
             extra.append(f"linked: {self._mine(it)}")
         self.detail.setText(" · ".join([it["name"], it["detail"], *extra]))
+
+    def _pick_row(self):
+        key = self._selected_key()
+        it = next((i for i in self.rows if i["key"] == key), None)
+        if it:
+            self.linkbar.pick(it)
 
     def _open(self, idx):
         if 0 <= idx.row() < len(self.rows) and self.rows[idx.row()]["dashboard"]:

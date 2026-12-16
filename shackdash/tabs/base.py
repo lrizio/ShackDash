@@ -29,6 +29,8 @@ class Ctx(QObject):
         self.aprs: dict[str, dict] = {}      # station/object name -> latest state (+ track)
         self.aprs_log: list[dict] = []       # every packet, newest first
         self.shack_links: dict[str, str] = {}  # reflector (e.g. REF023) -> my hotspot linked to it (tab O)
+        self.superspots: list = []             # (title, name, hostname, ip) of the SuperSpots on tab O
+        self.poll_shack = None                 # set by tab O: poll my devices again
 
     @property
     def call(self) -> str:

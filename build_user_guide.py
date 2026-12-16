@@ -683,6 +683,10 @@ def build():
                   "HOUR</b>: bars of 5 minutes each. Click a number column to sort by it. Amber = heard in the "
                   "last 5 minutes, green = one of your hotspots (tab O) is linked to it. Click a row for module "
                   "detail, double-click to open its dashboard. <b>show idle</b> also lists quiet reflectors."],
+        ["LINK bar", "Under the table: choose one of the SuperSpot hotspots on tab O, then click a row (or type a "
+                     "reflector or talkgroup number yourself) and press <b>LINK</b>. The hotspot changes to the "
+                     "mode shown if it has to. <b>UNLINK</b> disconnects it. It asks for the hotspot web login the "
+                     "first time, if it has one. WPSD and Pi-Star hotspots cannot be controlled."],
         ["Coverage", "D-STAR: XLX reflectors and REF reflectors with a dashboard. DMR: TGIF only. P25, NXDN "
                      "and M17: only reflectors with a readable public web page."],
     ], [box("These are volunteer-run servers. Run only one collector: close the separate Reflector Activity app "

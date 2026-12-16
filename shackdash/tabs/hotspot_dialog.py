@@ -104,6 +104,36 @@ class LoginDialog(QDialog):
         self.resize(px(420), px(220))
 
 
+def saved_login(ctx, hostname: str):
+    saved = ctx.cfg.get("hotspot_logins") or {}
+    e = saved.get(hostname.lower()) or saved.get("")
+    return (e["user"], e["password"]) if e else None
+
+
+def ask_login(parent, ctx, name: str, hostname: str) -> bool:
+    """Asks for a hotspot's web login and saves it. False if the user cancelled."""
+    saved = ctx.cfg.get("hotspot_logins") or {}
+    old = saved_login(ctx, hostname)
+    dlg = LoginDialog(parent, name, old[0] if old else "", "" in saved)
+    if not dlg.exec() or not dlg.user.text().strip() or not dlg.password.text():
+        return False
+    saved = dict(saved)
+    entry = {"user": dlg.user.text().strip(), "password": dlg.password.text()}
+    if dlg.every.isChecked():
+        saved[""] = entry
+        saved.pop(hostname.lower(), None)
+    else:
+        saved[hostname.lower()] = entry
+    ctx.cfg["hotspot_logins"] = saved
+    config.save(ctx.cfg)
+    return True
+
+
+def problem(err: str) -> str:
+    kind, _, text = err.partition(": ")
+    return text if kind in ("CtlError", "LoginNeeded") else "No answer from the hotspot."
+
+
 class HotspotDialog(QDialog):
     def __init__(self, tab, name: str, hostname: str, ip: str):
         super().__init__(tab)
@@ -204,37 +234,18 @@ class HotspotDialog(QDialog):
         return self.hostname.lower()
 
     def login(self):
-        saved = self.ctx.cfg.get("hotspot_logins") or {}
-        e = saved.get(self._key()) or saved.get("")
-        return (e["user"], e["password"]) if e else None
+        return saved_login(self.ctx, self.hostname)
 
     def ask_login(self):
-        saved = self.ctx.cfg.get("hotspot_logins") or {}
-        old = self.login()
-        dlg = LoginDialog(self, self.name, old[0] if old else "", "" in saved)
-        if not dlg.exec() or not dlg.user.text().strip() or not dlg.password.text():
-            return
-        saved = dict(saved)
-        entry = {"user": dlg.user.text().strip(), "password": dlg.password.text()}
-        if dlg.every.isChecked():
-            saved[""] = entry
-            saved.pop(self._key(), None)
-        else:
-            saved[self._key()] = entry
-        self.ctx.cfg["hotspot_logins"] = saved
-        config.save(self.ctx.cfg)
-        self._refused = None
-        self.say("Login saved.")
-        self.refresh()
+        if ask_login(self, self.ctx, self.name, self.hostname):
+            self._refused = None
+            self.say("Login saved.")
+            self.refresh()
 
     # ---- talking to the hotspot ------------------------------------------------------------------
     def say(self, text: str, bad: bool = False):
         self.msg.setStyleSheet(f"color:{self.t.red if bad else self.t.main};")
         self.msg.setText(text)
-
-    def _problem(self, err: str) -> str:
-        kind, _, text = err.partition(": ")
-        return text if kind in ("CtlError", "LoginNeeded") else "No answer from the hotspot."
 
     def refresh(self):
         login = self.login()
@@ -250,9 +261,9 @@ class HotspotDialog(QDialog):
                     self._refused = login
                     self.state = None
                     self.body.setEnabled(False)
-                    self.say(self._problem(err) + " Press LOGIN below.", True)
+                    self.say(problem(err) + " Press LOGIN below.", True)
                 else:
-                    self.say(self._problem(err), True)
+                    self.say(problem(err), True)
                 return
             first = self.state is None
             self.state = st
@@ -273,7 +284,7 @@ class HotspotDialog(QDialog):
 
         def done(msg, err):
             if err:
-                self.say(self._problem(err), True)
+                self.say(problem(err), True)
             else:
                 self.say(msg)
                 if _new_freq:
@@ -442,7 +453,7 @@ class HotspotDialog(QDialog):
 
         def done(found, err):
             if err:
-                return self.say(self._problem(err), True)
+                return self.say(problem(err), True)
             if not self.state or self.state["mode"] != mode:
                 return
             self.results.clear()
