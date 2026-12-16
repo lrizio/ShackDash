@@ -21,6 +21,15 @@ Check that it worked by opening `http://<hotspot>/m5status.php` in a browser. It
 Handing the dashboard to another station? `build/` holds a ready copy of these files plus
 `READ ME FIRST.txt` (step-by-step for Pi-Star). Re-copy them there after changing anything here.
 
+## Hotspot label
+
+A WPSD / Pi-Star card is titled with the hotspot's own name (its network address) and a **label**. The label
+shows the linked reflector unless one has been typed. Run the installer again on a hotspot set up before this.
+
+The status page also accepts a typed label: a POST with the field `label` and the header `X-Hotspot-Label: 1`,
+for example `curl -H "X-Hotspot-Label: 1" -d "label=Shack desk" http://pi-star.local/m5status.php`. There is
+no password on it, so **anyone on your network can change a label**.
+
 ## What the installer does
 
 | | WPSD | Pi-Star |

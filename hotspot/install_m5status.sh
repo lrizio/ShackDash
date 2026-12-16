@@ -44,6 +44,11 @@ chown www-data:www-data "$WEB/m5status.php"
 chmod 644 "$WEB/m5status.php"
 echo "Installed $WEB/m5status.php"
 
+# The editable hotspot label (kept if it already exists)
+[ -f /etc/hotspot_label ] || : > /etc/hotspot_label
+chown www-data:www-data /etc/hotspot_label
+chmod 644 /etc/hotspot_label
+
 if [ "$KIND" = wpsd ]; then
     mkdir -p "$KEEP"
     cp "$WEB/m5status.php" "$KEEP/m5status.php"

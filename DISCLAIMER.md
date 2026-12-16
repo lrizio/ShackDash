@@ -51,6 +51,9 @@ the regulations of their country. Always confirm against your regulator's offici
 
 ## Hotspot add-on
 
+The status page lets anyone on your network change the hotspot's display label (24 characters of plain
+text, no password). It changes nothing else on the hotspot.
+
 The optional installer in `hotspot/` copies a small status page (`m5status.php`) to Pi-Star or
 WPSD hotspots on your own network, and on WPSD adds a timer that restores it. It changes files on
 your hotspot. Back up your hotspot (or its SD card) before using it, and only run it on devices you

@@ -632,7 +632,7 @@ def build():
         ["Device cards", "One card per device; the dot and frame turn red when it does not answer. Each "
                          "card gives the type, the address used and how it was found (<i>name</i>, "
                          "<i>beacon</i>, <i>fixed</i> or <i>last known</i>) and the response time.<br/>"
-                         "<b>WPSD hotspot</b>: its real hostname in bold capitals at the start of the card (e.g. HS100), then the reflector/network it is linked to and for how long, CPU "
+                         "<b>WPSD hotspot</b>: the card is titled with the hotspot's own name (how you reach it on the LAN) and its label (the linked reflector when you have not typed one), then the reflector/network it is linked to and for how long, CPU "
                          "temperature, load, uptime and the last station heard. <b>HF matrix box</b>: which "
                          "antenna each radio is switched to, temperatures, supply voltage and alarms. "
                          "<b>Shack Clock</b>: when it last synced to NTP, its brightness setting, WiFi "
@@ -644,7 +644,9 @@ def build():
                          "<b>Web device</b> / <b>LAN device</b>: up or down by web page or ping. A box that "
                          "answers ping but not on the web says so."],
         ["LAST HEARD ACROSS MY HOTSPOTS", "The last-heard lists of all hotspots merged, newest first. "
-                                          "Amber = heard over RF, green = within 5 minutes."],
+                                          "Amber = heard over RF, green = within 5 minutes. <b>HIDE LAST HEARD</b> "
+                                          "removes the panel and gives the device cards the space; "
+                                          "<b>SHOW LAST HEARD</b> brings it back. The choice is remembered."],
         ["EDIT DEVICES", "Add, remove and reorder devices and set each one's name, type and host "
                          "(<i>name.local</i>, a plain name or an IP address). The list starts empty; it is "
                          "saved with your settings. When a name stops resolving, the last address that answered is "

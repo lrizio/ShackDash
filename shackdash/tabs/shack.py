@@ -33,6 +33,17 @@ def _uptime(s) -> str:
     return f"{d}d {h}h" if d else f"{h}h {s % 3600 // 60}m"
 
 
+def _title(r: dict) -> str:
+    """A hotspot reads "NAME · label": its own network name, then the label typed on it (or the linked
+    reflector). One on older firmware shows the name from the device list as the label."""
+    d = r.get("data")
+    if r["type"] != "wpsd" or not d:
+        return r["name"]
+    name = str(d.get("name") or d.get("hostname") or r["name"])
+    label = str(d.get("label", r["name"]) or "")
+    return f"{name} · {label}" if label and label.lower() != name.lower() else name
+
+
 class DeviceCard(Fieldset):
     clicked = Signal()
 
@@ -86,6 +97,10 @@ class ShackTab(Tab):
             btns.addWidget(b)
             if text == "FIND HOTSPOTS":
                 self.find_btn = b
+        self.heard_btn = QPushButton()
+        self.heard_btn.setMinimumWidth(px(130))
+        self.heard_btn.clicked.connect(self.toggle_heard)
+        btns.addWidget(self.heard_btn)
         tiles.addLayout(btns)
         g.addWidget(panel(t, "MY SHACK", tiles, dot=t.main, pad=8), 0, 0)
         self.cards_host = QWidget()
@@ -101,15 +116,27 @@ class ShackTab(Tab):
         g.addWidget(scroll, 1, 0)
         self.dialogs: dict[str, HotspotDialog] = {}
         self.heard = make_table(["UTC", "LOCAL", "HOTSPOT", "CALL", "SUFFIX", "TO", "SRC", "SECS", "BER %"],
-                                {0: 60, 1: 60, 2: 110, 3: 100, 4: 70, 5: 170, 6: 50, 7: 54}, stretch_col=8)
-        g.addWidget(panel(t, "LAST HEARD ACROSS MY HOTSPOTS", self.heard, dot=t.amber), 2, 0)
+                                {0: 60, 1: 60, 2: 190, 3: 100, 4: 70, 5: 170, 6: 50, 7: 54}, stretch_col=8)
+        self.heard_panel = panel(t, "LAST HEARD ACROSS MY HOTSPOTS", self.heard, dot=t.amber)
+        g.addWidget(self.heard_panel, 2, 0)
         g.setRowStretch(0, 12)
         g.setRowStretch(1, 52)
-        g.setRowStretch(2, 36)
+        self._show_heard()
         self.card_w: list[DeviceCard] = []
         self._make_cards()
         self._busy = False
         self._last_poll = 0.0
+
+    def _show_heard(self):
+        on = self.ctx.cfg.get("shack_heard", True)
+        self.heard_panel.setVisible(on)
+        self.g.setRowStretch(2, 36 if on else 0)          # hidden: the device cards take the space
+        self.heard_btn.setText("HIDE LAST HEARD" if on else "SHOW LAST HEARD")
+
+    def toggle_heard(self):
+        self.ctx.cfg["shack_heard"] = not self.ctx.cfg.get("shack_heard", True)
+        config.save(self.ctx.cfg)
+        self._show_heard()
 
     @property
     def devices(self) -> list[dict]:
@@ -196,9 +223,6 @@ class ShackTab(Tab):
             if r["error"]:
                 lines.append(f"<span style='color:{col}'>{html.escape(r['error'])}</span>")
             if r["type"] == "wpsd" and d:
-                hn = _short(d.get("hostname") or self.devices[res.index(r)].get("host")).upper()
-                if hn:
-                    lines[0] = f"<b style='color:{t.sub}'>{html.escape(hn)}</b> · " + lines[0]
                 link = d.get("link") or {}
                 st = link.get("state", "?")
                 lcol = t.main if st == "linked" else t.amber
@@ -221,7 +245,7 @@ class ShackTab(Tab):
                     lines.append(f"last: <b>{html.escape(x.get('call', ''))}</b> {ago(x.get('time'))} ago → "
                                  f"{html.escape(str(x.get('to', '')))}")
                 for x in lh[:12]:
-                    heard.append((x.get("time") or 0, r["name"], x))
+                    heard.append((x.get("time") or 0, _title(r), x))
             elif r["type"] == "matrix" and d:
                 ants = d.get("antennas") or []
                 for rad in d.get("radios") or []:
@@ -261,7 +285,8 @@ class ShackTab(Tab):
             elif r["type"] == "hotspotmon" and d:
                 for h in d.get("hotspots") or []:
                     hcol = t.main if h.get("online") else t.red
-                    lines.append(f"<span style='color:{hcol}'>●</span> {html.escape(str(h.get('name', '?')))} "
+                    label = f" — {h['label']}" if h.get("label") else ""
+                    lines.append(f"<span style='color:{hcol}'>●</span> {html.escape(str(h.get('name', '?')) + label)} "
                                  f"<span style='color:{t.dim}'>· {html.escape(str(h.get('mdns') or h.get('ip') or ''))}"
                                  "</span>")
             tip = ""
@@ -273,7 +298,7 @@ class ShackTab(Tab):
                     tip = "Click to open this hotspot's own web page"
             card.setToolTip(tip)
             card.setCursor(Qt.CursorShape.PointingHandCursor if tip else Qt.CursorShape.ArrowCursor)
-            card.set_title(r["name"], dot=col, edge=col if not r["up"] else None)
+            card.set_title(_title(r), dot=col, edge=col if not r["up"] else None)
             card.lbl.setText("<br>".join(lines))
         # tiles
         up = sum(1 for r in res if r["up"])

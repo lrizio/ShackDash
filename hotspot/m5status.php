@@ -1,7 +1,10 @@
 <?php
 /*
- * m5status.php v1.11 — JSON status endpoint for M5Stack CoreS3 D-STAR/YSF/DMR monitor
+ * m5status.php v1.12 — JSON status endpoint for M5Stack CoreS3 D-STAR/YSF/DMR monitor
  *
+ * v1.12: "label" (free text stored in /etc/hotspot_label, else the linked
+ *        reflector) and "label_set"; POST label=... with the header
+ *        X-Hotspot-Label: 1 changes it.
  * v1.11: added rx_freq / tx_freq (MHz, from /etc/mmdvmhost [Info]) for the hotspot displays.
  * v1.10: a corrupt network packet put non-UTF-8 bytes in the MMDVM log, so
  *        json_encode() failed and the page returned an empty body (hotspot read
@@ -86,6 +89,29 @@ $MAX_HEARD  = 6;     // max last-heard entries to return
 
 $debug = isset($_GET['debug']);
 $dbg   = array();
+
+/* ---------- label: free text shown next to the hotspot name ---------- */
+
+$LABEL_FILE = '/etc/hotspot_label';   // created by install_m5status.sh, owned by www-data
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    // the custom header stops another web site's page from posting here through your browser
+    if (!isset($_SERVER['HTTP_X_HOTSPOT_LABEL']) || !isset($_POST['label'])) {
+        http_response_code(400);
+        exit(json_encode(array('ok' => false, 'msg' => 'bad request')));
+    }
+    $t = trim((string)$_POST['label']);
+    if (strlen($t) > 24 || preg_match('/[^\x20-\x7E]|[<>"\\\\]/', $t)) {
+        exit(json_encode(array('ok' => false, 'msg' => 'label: up to 24 plain characters, no < > quotes or backslash')));
+    }
+    // Pi-Star keeps its SD card read-only: open it just long enough to write
+    $ro = file_exists($LABEL_FILE) && !is_writable($LABEL_FILE)
+        && preg_match('/^\S+ \/ \S+ ro[, ]/m', (string)@file_get_contents('/proc/mounts'));
+    if ($ro) shell_exec('sudo mount -o remount,rw /');
+    $done = @file_put_contents($LABEL_FILE, $t . "\n") !== false;
+    if ($ro) shell_exec('sync; sudo mount -o remount,ro /');
+    exit(json_encode(array('ok' => $done, 'msg' => $done ? 'label saved' : 'could not save: run the m5status installer again')));
+}
 
 /* ---------- helpers ---------- */
 
@@ -524,6 +550,11 @@ if ($link['state'] === 'unknown' && !$dmrfiles && $mmlog !== null) {
 }
 
 $resp['link'] = $link;
+
+/* the label you typed, or (blank) whatever is linked */
+$labelSet = trim((string)@file_get_contents($LABEL_FILE));
+$resp['label'] = $labelSet !== '' ? $labelSet : ($link['state'] === 'linked' ? $link['target'] : '');
+$resp['label_set'] = $labelSet;
 
 /* De-duplicate by callsign, keep most recent, newest first */
 $byCall = array();
